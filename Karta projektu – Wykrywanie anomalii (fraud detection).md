@@ -1,10 +1,10 @@
 # Karta projektu – Wykrywanie anomalii w transakcjach kartowych
 
-Oct 12, 2026 · @Test
+12.10.2026 · zespół: Artem Kuchai, Diana Starchuk, Artemii Zubriichuk
 
 ## 1. Problem biznesowy
 
-Projekt realizuje archetyp #8 „Wykrywanie anomalii” w kontekście wykrywania oszustw w transakcjach kartowych w domenie \[DOMENA: bank / płatności online / e-commerce\]. Transakcje oszukańcze stanowią niewielki ułamek ruchu, ale każda niewykryta generuje bezpośrednią stratę finansową. Ręczna weryfikacja wszystkich transakcji jest niemożliwa, dlatego potrzebny jest mechanizm wskazujący najbardziej podejrzane przypadki. Celem jest system, który porządkuje transakcje według ryzyka oszustwa, aby ograniczony zespół analityków sprawdzał najpierw te najbardziej prawdopodobne.
+Projekt realizuje archetyp #8 „Wykrywanie anomalii” w kontekście wykrywania oszustw w transakcjach kartowych w domenie płatności kartowych online / e-commerce. Transakcje oszukańcze stanowią niewielki ułamek ruchu, ale każda niewykryta generuje bezpośrednią stratę finansową. Ręczna weryfikacja wszystkich transakcji jest niemożliwa, dlatego potrzebny jest mechanizm wskazujący najbardziej podejrzane przypadki. Celem jest system, który porządkuje transakcje według ryzyka oszustwa, aby ograniczony zespół analityków sprawdzał najpierw te najbardziej prawdopodobne.
 
 ## 2. Użytkownik końcowy
 
@@ -40,9 +40,13 @@ Porównamy podejście nienadzorowane (Isolation Forest, odległość od centroid
 
 - **PR AUC** — główna metryka, odporna na silną nierównowagę klas.
 - **Recall** — jaki odsetek oszustw zostaje wykryty.
-- **Precision@k** — jaki odsetek z k transakcji, które analityk zdąży ręcznie sprawdzić, to faktyczne oszustwa.
+- **Precision@k** — jaki odsetek z k transakcji, które analityk zdąży ręcznie sprawdzić, to faktyczne oszustwa. Przyjmujemy k = 100 transakcji dziennie.
 
-Accuracy odrzucamy: przy \~3,5% oszustw (IEEE-CIS) model oznaczający wszystko jako legalne osiąga \~96,5% accuracy, nie wykrywając żadnego oszustwa. Sukcesem będzie wyraźna poprawa PR AUC i precision@k względem baseline; konkretny próg \[PRÓG\] ustalimy po zmierzeniu baseline.
+Accuracy odrzucamy: przy \~3,5% oszustw (IEEE-CIS) model oznaczający wszystko jako legalne osiąga \~96,5% accuracy, nie wykrywając żadnego oszustwa.
+
+**Próg sukcesu** (na zbiorze testowym): PR AUC co najmniej 5 razy wyższe od baseline (udział oszustw ok. 0,035, czyli PR AUC ≥ 0,175) oraz precision@100 ≥ 0,50. Recall raportujemy obok tych dwóch wartości.
+
+**Koszty błędów:** przeoczone oszustwo (FN) oznacza stratę równą kwocie transakcji, a fałszywy alarm (FP) to czas analityka i ryzyko niesłusznej blokady legalnego klienta. Dlatego oprócz recall raportujemy precision@k, a liczbę alertów ogranicza limit k.
 
 ## 6. Baseline
 
@@ -64,8 +68,14 @@ Modele SI muszą wyraźnie pokonać oba punkty odniesienia.
 Wstępna klasyfikacja: **ryzyko minimalne**. Systemy wykrywania oszustw finansowych są wprost wyłączone z kategorii wysokiego ryzyka w Załączniku III AI Act, a nasz system jedynie szereguje transakcje do ręcznej weryfikacji i nie podejmuje autonomicznych decyzji.
 
 - **Możliwe szkody:** przeoczone oszustwo (strata finansowa) oraz fałszywy alarm (niesłuszne zablokowanie legalnego klienta).
-- **Ograniczenia:** dryf danych (wzorce oszustw zmieniają się w czasie) oraz brak interpretowalności cech V1–V339 / V1–V28.
 - **Nadzór człowieka:** każdą decyzję o blokadzie podejmuje analityk; model dostarcza wyłącznie wynik ryzyka i kolejność w kolejce.
+
+**Ryzyka i mitygacje:**
+
+- **Dryf danych** (wzorce oszustw zmieniają się w czasie). Mitygacja: podział czasowy w walidacji, monitoring PR AUC po wdrożeniu, okresowe ponowne uczenie.
+- **Fałszywe alarmy blokujące legalnych klientów.** Mitygacja: blokadę zatwierdza analityk, a model tylko szereguje kolejkę; analiza fałszywych alarmów i ich kosztu w ocenie modelu.
+- **Brak interpretowalności cech V1–V339 / V1–V28.** Mitygacja: reguły z płytkiego drzewa i SHAP na cechach o znanym znaczeniu, opis ograniczeń w karcie modelu.
+- **Powtarzalność danych** (IEEE-CIS wymaga konta Kaggle). Mitygacja: ULB dostępny w OpenML bez logowania jako zbiór uruchamiany bez konta, stałe ziarno losowości i zapisane wersje bibliotek.
 
 ## 9. Role w zespole
 
